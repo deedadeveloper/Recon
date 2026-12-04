@@ -1,16 +1,23 @@
 #!/usr/bin/env bash
-# Forensic Pipeline Wrapper
+# Forensic Pipeline Wrapper -- capture, then analyze the newest log dir.
+
+set -u
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 echo "[*] Starting recon capture..."
-bash ./recon.sh "$@"
+OUT="$(bash "$SCRIPT_DIR/recon.sh" "$@")"
+echo "$OUT"
 
-# Automatically find the latest recon_logs directory created just now
-LATEST_LOG_DIR=$(ls -d recon_logs_* 2>/dev/null | tail -n 1)
+# recon.sh prints LOG_DIR=<path> as its last line; fall back to newest dir.
+LOG_DIR="$(echo "$OUT" | grep '^LOG_DIR=' | tail -n 1 | cut -d= -f2-)"
+if [ -z "$LOG_DIR" ]; then
+    LOG_DIR="$(ls -dt "$SCRIPT_DIR"/recon_logs_*/ 2>/dev/null | head -n 1)"
+fi
 
-if [ -z "$LATEST_LOG_DIR" ]; then
+if [ -z "$LOG_DIR" ] || [ ! -d "$LOG_DIR" ]; then
     echo "[!] Error: No log directory found."
     exit 1
 fi
 
-echo "[*] Handing off $LATEST_LOG_DIR to examiner..."
-bash ./examine.sh "$LATEST_LOG_DIR"
+echo "[*] Handing off $LOG_DIR to examiner..."
+bash "$SCRIPT_DIR/examine.sh" "$LOG_DIR"
